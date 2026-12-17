@@ -1,6 +1,6 @@
 ---
 name: syncfusion-wpf-kanban-board
-description: Implement Syncfusion WPF Kanban (SfKanban) control for workflow visualization and task management. Use this when building agile project tracking interfaces, workflow boards, or task management systems. This skill covers card configuration, card selection with multi-card drag-and-drop, column management and reordering, swim lanes, WIP limits, drag-and-drop functionality, workflows, sorting, and event handling.
+description: Implement Syncfusion WPF Kanban (SfKanban) control for workflow visualization and task management. Use this when building agile project tracking interfaces, workflow boards, or task management systems. This skill covers card configuration, card selection with multi-card drag-and-drop, column management and reordering, swim lanes, WIP limits, drag-and-drop functionality, workflows, sorting, searching, filtering, layout virtualization for large boards, and event handling.
 metadata:
   author: "Syncfusion Inc"
   version: "34.1.29"
@@ -36,6 +36,9 @@ The Syncfusion WPF Kanban (SfKanban) provides an efficient way to visualize work
 - **Column Reordering**: Drag-and-drop reordering of columns
 - **Workflows**: Define allowed card transitions between specific states
 - **Sorting**: Organize cards within columns by priority, date, or custom fields
+- **Searching**: Hide cards that do not contain the search text (`SearchText`, `SearchFields`, `ClearSearch`)
+- **Filtering**: Show cards that match field conditions (`Filters`, `KanbanFilterCriteria`, `KanbanFilterMatch`, `ClearFilters`)
+- **Virtualization**: Layout virtualization for columns with many cards (`EnableVirtualization`)
 - **Events**: Rich event model for card interactions (tap, drag, drop)
 - **Customization**: Extensive template support for cards, headers, and swim lanes
 - **Theming**: Built-in light and dark themes with system integration
@@ -122,6 +125,38 @@ Use when user needs:
 - Dynamically updating sort order after drag-and-drop
 - Refreshing column display after sorting changes
 - Understanding sorting with custom data models
+
+### Searching Cards
+
+📄 **Read:** [references/searching.md](references/searching.md)
+
+Use when user needs:
+- A search box that hides cards that do not match the text
+- Searching fields beyond Title and Description (SearchFields)
+- Clearing the search (ClearSearch)
+- Binding SearchText to a view model
+- Combining search with filters
+
+### Filtering Cards
+
+📄 **Read:** [references/filtering.md](references/filtering.md)
+
+Use when user needs:
+- Showing only cards for an assignee, tag or other field value
+- Building conditions with KanbanFilterCriteria and KanbanFilterMatch (Equals, Contains)
+- Combining several conditions (OR on the same field, AND across fields)
+- Clearing filters (ClearFilters)
+- Observing filter changes through Filters.CollectionChanged
+
+### Virtualization
+
+📄 **Read:** [references/virtualization.md](references/virtualization.md)
+
+Use when user needs:
+- Faster scrolling and drag-and-drop with hundreds or thousands of cards
+- Enabling layout virtualization (EnableVirtualization)
+- Knowing which scenarios are supported or unsupported (swim lanes)
+- Performance guidance for large boards
 
 ### Events and Interactions
 
@@ -362,6 +397,55 @@ var selectedCards = kanban.GetSelectedCards();
 - Column inserted at drop position, shifting other columns
 - Disable by leaving `AllowColumnReorder` unset (default: false)
 
+### Pattern 9: Search Cards
+
+**When:** User needs a search box over the board
+
+```xml
+<TextBox x:Name="searchBox" TextChanged="OnSearchTextChanged"/>
+<kanban:SfKanban x:Name="kanban" ItemsSource="{Binding Cards}"/>
+```
+
+```csharp
+private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+{
+    kanban.SearchText = searchBox.Text;
+}
+
+// Search more fields, then clear
+kanban.SearchFields = new List<string> { "Title", "Description", "Assignee", "Tags" };
+kanban.ClearSearch();
+```
+
+**Result:** Non-matching cards are hidden. The search is not case-sensitive and matches part of a value. `ItemsSource` is not changed.
+
+### Pattern 10: Filter Cards
+
+**When:** User needs to show cards by field value
+
+```csharp
+kanban.Filters.Add(new KanbanFilterCriteria { Field = "Assignee", Value = "Nancy" });
+kanban.Filters.Add(new KanbanFilterCriteria { Field = "Tags", Value = "Bug", Match = KanbanFilterMatch.Contains });
+
+kanban.ClearFilters();
+```
+
+**Result:**
+- Conditions on the same field combine with OR
+- Conditions on different fields combine with AND
+- Add to `Filters`. Do not assign a new collection
+
+### Pattern 11: Virtualization for Large Boards
+
+**When:** Columns hold hundreds or thousands of cards
+
+```xml
+<kanban:SfKanban EnableVirtualization="True"
+                 ItemsSource="{Binding Cards}" />
+```
+
+**Result:** Only cards near the visible area are measured and arranged. It has no effect when swim lanes are configured.
+
 ## Key Properties
 
 ### SfKanban Properties
@@ -386,6 +470,25 @@ var selectedCards = kanban.GetSelectedCards();
 | `IsToolTipEnabled` | bool | Enable card tooltips | Additional card info on hover |
 | `CardSelectionType` | KanbanCardSelectionType | Card selection mode (Single, Multiple, None) | Single or multi-card selection |
 | `AllowColumnReorder` | bool | Enable column drag-and-drop reordering (default: false) | User-defined column order |
+| `SearchText` | string | Text used to search cards (default: empty) | Search box |
+| `SearchFields` | collection of strings | Fields searched (default: Title, Description) | Searching Assignee, Tags, custom fields |
+| `Filters` | ObservableCollection&lt;KanbanFilterCriteria&gt; | Active filter conditions (read-only property) | Filtering cards by field value |
+| `EnableVirtualization` | bool | Layout virtualization (default: false) | Large columns without swim lanes |
+
+### SfKanban Methods
+
+| Method | Purpose |
+|--------|---------|
+| `ClearSearch()` | Resets SearchText and shows all cards |
+| `ClearFilters()` | Removes all filter conditions |
+
+### KanbanFilterCriteria Properties
+
+| Property | Type | Purpose |
+|----------|------|---------|
+| `Field` | string | Card field to filter on (default: empty) |
+| `Value` | object | Value to compare (default: null) |
+| `Match` | KanbanFilterMatch | `Equals` (case-sensitive, default) or `Contains` (not case-sensitive) |
 
 ### KanbanColumn Properties
 
@@ -542,6 +645,33 @@ kanban.CardTapped += (s, e) => {
 3. Check property type is sortable (string, int, DateTime, etc.)
 4. Ensure SortingOrder is specified (Ascending/Descending)
 
+### Issue: Search Shows No Cards
+
+**Symptoms:** Board is empty after typing in the search box
+
+**Solutions:**
+1. Check SearchFields is not empty (an empty collection matches nothing)
+2. Check field names match the data model property names (unknown fields are ignored)
+3. Check active Filters (a card must match both search and filters)
+
+### Issue: Filter Hides Every Card
+
+**Symptoms:** Board is empty after adding a filter
+
+**Solutions:**
+1. Check Field matches a property on the data model
+2. Check Value is not null (a null Value never matches)
+3. Use `KanbanFilterMatch.Contains` when casing may differ (`Equals` is case-sensitive)
+4. Call ClearFilters() and ClearSearch() to reset both
+
+### Issue: Virtualization Has No Effect
+
+**Symptoms:** Scrolling is still slow with EnableVirtualization="True"
+
+**Solutions:**
+1. Remove swim lanes. Virtualization is not applied when SwimlaneKey is configured
+2. Remember it reduces layout work only. Memory use is unchanged because all cards are created
+
 ## Best Practices
 
 1. **Use KanbanModel for Quick Start**: Built-in model with default card UI saves development time
@@ -580,5 +710,20 @@ kanban.CardTapped += (s, e) => {
 - Default swim lane key is "Assignee" for KanbanModel
 - Custom models must set SwimlaneKey explicitly
 - Null or empty values create single "ungrouped" swim lane
+
+**Searching and Filtering:**
+- Neither changes `ItemsSource`; they only change which cards are displayed
+- A card must match both `SearchText` and `Filters` to be shown
+- `ClearFilters()` does not clear the search, and `ClearSearch()` does not clear filters
+- `Filters` is read-only: add to it instead of assigning
+- Same-field conditions combine with OR, different-field conditions with AND
+- No search or filter events exist; use the view model setter or `Filters.CollectionChanged`
+- A card dragged to another column stays visible while a search or filter is active
+
+**Virtualization:**
+- Not applied when swim lanes are configured
+- Data virtualization is not supported; all items are still created in memory
+- Dragged card and its drop placeholder are always laid out
+- Scroll bar thumb size may change slightly when card heights vary
 
 ---

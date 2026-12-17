@@ -542,3 +542,7 @@ private void OnCardDrop(object sender, KanbanDragEndEventArgs e)
     }
 }
 ```
+
+## Searching and Filtering Events
+
+The Kanban has no search or filter events. To react to a search, use your view model setter or the input control event. To react to filter changes, handle `Filters.CollectionChanged`. See [searching.md](searching.md) and [filtering.md](filtering.md).
