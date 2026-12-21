@@ -4,7 +4,7 @@ description: Comprehensive guide for implementing Syncfusion WPF TreeGrid (SfTre
 metadata:
   author: "Syncfusion Inc"
   version : "1.0.0"
-version: "34.1.29"
+version: "36.1.28"
 ---
 
 # Implementing WPF TreeGrid (SfTreeGrid)
